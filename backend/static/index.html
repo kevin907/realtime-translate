@@ -1,0 +1,854 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Norwegian → English Real-time Translator</title>
+    <style>
+        :root {
+            --bg-primary: #0f172a;
+            --bg-secondary: #1e293b;
+            --bg-card: #334155;
+            --text-primary: #f8fafc;
+            --text-secondary: #94a3b8;
+            --accent-blue: #3b82f6;
+            --accent-green: #22c55e;
+            --accent-red: #ef4444;
+            --accent-orange: #f97316;
+            --border-color: #475569;
+        }
+
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+        }
+
+        body {
+            font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, 'Helvetica Neue', Arial, sans-serif;
+            background: var(--bg-primary);
+            color: var(--text-primary);
+            min-height: 100vh;
+            display: flex;
+            flex-direction: column;
+        }
+
+        header {
+            background: var(--bg-secondary);
+            padding: 1.5rem 2rem;
+            border-bottom: 1px solid var(--border-color);
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+        }
+
+        .logo {
+            display: flex;
+            align-items: center;
+            gap: 0.75rem;
+        }
+
+        .logo-icon {
+            width: 40px;
+            height: 40px;
+            background: linear-gradient(135deg, var(--accent-blue), var(--accent-green));
+            border-radius: 10px;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            font-size: 1.25rem;
+        }
+
+        h1 {
+            font-size: 1.5rem;
+            font-weight: 600;
+        }
+
+        .status-container {
+            display: flex;
+            align-items: center;
+            gap: 1rem;
+        }
+
+        .connection-status {
+            display: flex;
+            align-items: center;
+            gap: 0.5rem;
+            padding: 0.5rem 1rem;
+            background: var(--bg-card);
+            border-radius: 20px;
+            font-size: 0.875rem;
+        }
+
+        .status-dot {
+            width: 8px;
+            height: 8px;
+            border-radius: 50%;
+            background: var(--accent-red);
+        }
+
+        .status-dot.connected {
+            background: var(--accent-green);
+            animation: pulse 2s infinite;
+        }
+
+        @keyframes pulse {
+            0%, 100% { opacity: 1; }
+            50% { opacity: 0.5; }
+        }
+
+        main {
+            flex: 1;
+            display: flex;
+            flex-direction: column;
+            padding: 2rem;
+            gap: 2rem;
+            max-width: 1200px;
+            margin: 0 auto;
+            width: 100%;
+        }
+
+        .control-panel {
+            display: flex;
+            justify-content: center;
+            gap: 1rem;
+            flex-wrap: wrap;
+        }
+
+        .btn {
+            padding: 1rem 2rem;
+            border: none;
+            border-radius: 12px;
+            font-size: 1rem;
+            font-weight: 500;
+            cursor: pointer;
+            display: flex;
+            align-items: center;
+            gap: 0.5rem;
+            transition: all 0.2s ease;
+        }
+
+        .btn-primary {
+            background: var(--accent-blue);
+            color: white;
+        }
+
+        .btn-primary:hover {
+            background: #2563eb;
+            transform: translateY(-2px);
+        }
+
+        .btn-primary:disabled {
+            background: var(--bg-card);
+            color: var(--text-secondary);
+            cursor: not-allowed;
+            transform: none;
+        }
+
+        .btn-danger {
+            background: var(--accent-red);
+            color: white;
+        }
+
+        .btn-danger:hover {
+            background: #dc2626;
+        }
+
+        .btn-secondary {
+            background: var(--bg-card);
+            color: var(--text-primary);
+            border: 1px solid var(--border-color);
+        }
+
+        .btn-secondary:hover {
+            background: var(--bg-secondary);
+        }
+
+        .recording-indicator {
+            display: none;
+            align-items: center;
+            gap: 0.5rem;
+            padding: 0.5rem 1rem;
+            background: rgba(239, 68, 68, 0.2);
+            border: 1px solid var(--accent-red);
+            border-radius: 20px;
+            color: var(--accent-red);
+            font-size: 0.875rem;
+        }
+
+        .recording-indicator.active {
+            display: flex;
+        }
+
+        .recording-dot {
+            width: 10px;
+            height: 10px;
+            background: var(--accent-red);
+            border-radius: 50%;
+            animation: recording-pulse 1s infinite;
+        }
+
+        @keyframes recording-pulse {
+            0%, 100% { transform: scale(1); opacity: 1; }
+            50% { transform: scale(1.2); opacity: 0.7; }
+        }
+
+        .visualizer-container {
+            background: var(--bg-secondary);
+            border-radius: 16px;
+            padding: 1.5rem;
+            border: 1px solid var(--border-color);
+        }
+
+        .visualizer-label {
+            font-size: 0.875rem;
+            color: var(--text-secondary);
+            margin-bottom: 0.75rem;
+        }
+
+        #audioVisualizer {
+            width: 100%;
+            height: 80px;
+            background: var(--bg-card);
+            border-radius: 8px;
+        }
+
+        .translation-container {
+            display: grid;
+            grid-template-columns: 1fr 1fr;
+            gap: 1.5rem;
+            flex: 1;
+        }
+
+        @media (max-width: 768px) {
+            .translation-container {
+                grid-template-columns: 1fr;
+            }
+        }
+
+        .language-panel {
+            background: var(--bg-secondary);
+            border-radius: 16px;
+            padding: 1.5rem;
+            border: 1px solid var(--border-color);
+            display: flex;
+            flex-direction: column;
+        }
+
+        .language-header {
+            display: flex;
+            align-items: center;
+            gap: 0.75rem;
+            margin-bottom: 1rem;
+            padding-bottom: 1rem;
+            border-bottom: 1px solid var(--border-color);
+        }
+
+        .language-flag {
+            font-size: 1.5rem;
+        }
+
+        .language-name {
+            font-weight: 600;
+        }
+
+        .language-code {
+            color: var(--text-secondary);
+            font-size: 0.875rem;
+        }
+
+        .transcript-area {
+            flex: 1;
+            min-height: 300px;
+            max-height: 500px;
+            overflow-y: auto;
+            padding-right: 0.5rem;
+        }
+
+        .transcript-area::-webkit-scrollbar {
+            width: 6px;
+        }
+
+        .transcript-area::-webkit-scrollbar-track {
+            background: var(--bg-card);
+            border-radius: 3px;
+        }
+
+        .transcript-area::-webkit-scrollbar-thumb {
+            background: var(--border-color);
+            border-radius: 3px;
+        }
+
+        .transcript-entry {
+            padding: 0.75rem 1rem;
+            background: var(--bg-card);
+            border-radius: 8px;
+            margin-bottom: 0.5rem;
+            animation: slideIn 0.3s ease;
+        }
+
+        @keyframes slideIn {
+            from {
+                opacity: 0;
+                transform: translateY(10px);
+            }
+            to {
+                opacity: 1;
+                transform: translateY(0);
+            }
+        }
+
+        .transcript-entry.processing {
+            background: var(--bg-card);
+            border-left: 3px solid var(--accent-orange);
+        }
+
+        .transcript-entry .timestamp {
+            font-size: 0.75rem;
+            color: var(--text-secondary);
+            margin-bottom: 0.25rem;
+        }
+
+        .transcript-entry .text {
+            line-height: 1.5;
+        }
+
+        .empty-state {
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            justify-content: center;
+            height: 200px;
+            color: var(--text-secondary);
+            text-align: center;
+        }
+
+        .empty-state-icon {
+            font-size: 3rem;
+            margin-bottom: 1rem;
+            opacity: 0.5;
+        }
+
+        footer {
+            background: var(--bg-secondary);
+            padding: 1rem 2rem;
+            border-top: 1px solid var(--border-color);
+            text-align: center;
+            color: var(--text-secondary);
+            font-size: 0.875rem;
+        }
+
+        .settings-panel {
+            background: var(--bg-secondary);
+            border-radius: 16px;
+            padding: 1.5rem;
+            border: 1px solid var(--border-color);
+            margin-bottom: 1rem;
+        }
+
+        .settings-row {
+            display: flex;
+            align-items: center;
+            gap: 1rem;
+            flex-wrap: wrap;
+        }
+
+        .setting-group {
+            display: flex;
+            align-items: center;
+            gap: 0.5rem;
+        }
+
+        .setting-label {
+            font-size: 0.875rem;
+            color: var(--text-secondary);
+        }
+
+        select, input[type="range"] {
+            background: var(--bg-card);
+            border: 1px solid var(--border-color);
+            border-radius: 8px;
+            padding: 0.5rem;
+            color: var(--text-primary);
+            font-size: 0.875rem;
+        }
+
+        select:focus, input:focus {
+            outline: none;
+            border-color: var(--accent-blue);
+        }
+
+        .loading-spinner {
+            display: inline-block;
+            width: 16px;
+            height: 16px;
+            border: 2px solid var(--text-secondary);
+            border-top-color: var(--accent-blue);
+            border-radius: 50%;
+            animation: spin 1s linear infinite;
+        }
+
+        @keyframes spin {
+            to { transform: rotate(360deg); }
+        }
+    </style>
+</head>
+<body>
+    <header>
+        <div class="logo">
+            <div class="logo-icon">🎙️</div>
+            <div>
+                <h1>Norwegian → English</h1>
+                <div style="font-size: 0.75rem; color: var(--text-secondary);">Real-time Speech Translation</div>
+            </div>
+        </div>
+        <div class="status-container">
+            <div class="recording-indicator" id="recordingIndicator">
+                <div class="recording-dot"></div>
+                <span>Recording</span>
+            </div>
+            <div class="connection-status">
+                <div class="status-dot" id="connectionDot"></div>
+                <span id="connectionText">Disconnected</span>
+            </div>
+        </div>
+    </header>
+
+    <main>
+        <div class="settings-panel">
+            <div class="settings-row">
+                <div class="setting-group">
+                    <label class="setting-label" for="chunkDuration">Chunk Duration:</label>
+                    <select id="chunkDuration">
+                        <option value="2">2 seconds</option>
+                        <option value="3" selected>3 seconds</option>
+                        <option value="5">5 seconds</option>
+                    </select>
+                </div>
+                <div class="setting-group">
+                    <label class="setting-label" for="autoScroll">Auto-scroll:</label>
+                    <input type="checkbox" id="autoScroll" checked>
+                </div>
+            </div>
+        </div>
+
+        <div class="control-panel">
+            <button class="btn btn-primary" id="startBtn">
+                <span>🎤</span> Start Recording
+            </button>
+            <button class="btn btn-danger" id="stopBtn" disabled>
+                <span>⏹️</span> Stop
+            </button>
+            <button class="btn btn-secondary" id="clearBtn">
+                <span>🗑️</span> Clear
+            </button>
+        </div>
+
+        <div class="visualizer-container">
+            <div class="visualizer-label">Audio Level</div>
+            <canvas id="audioVisualizer"></canvas>
+        </div>
+
+        <div class="translation-container">
+            <div class="language-panel">
+                <div class="language-header">
+                    <span class="language-flag">🇳🇴</span>
+                    <div>
+                        <div class="language-name">Norwegian</div>
+                        <div class="language-code">Source Language</div>
+                    </div>
+                </div>
+                <div class="transcript-area" id="norwegianTranscript">
+                    <div class="empty-state">
+                        <div class="empty-state-icon">🎙️</div>
+                        <div>Start recording to see Norwegian transcription</div>
+                    </div>
+                </div>
+            </div>
+
+            <div class="language-panel">
+                <div class="language-header">
+                    <span class="language-flag">🇬🇧</span>
+                    <div>
+                        <div class="language-name">English</div>
+                        <div class="language-code">Target Language</div>
+                    </div>
+                </div>
+                <div class="transcript-area" id="englishTranslation">
+                    <div class="empty-state">
+                        <div class="empty-state-icon">🌍</div>
+                        <div>English translations will appear here</div>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </main>
+
+    <footer>
+        Real-time Norwegian to English Translation • Powered by Whisper & WebSocket
+    </footer>
+
+    <script>
+        // Configuration
+        const CONFIG = {
+            wsUrl: `ws://${window.location.host}/ws/translate`,
+            sampleRate: 16000,
+            channels: 1,
+            bufferSize: 4096
+        };
+
+        // State
+        let websocket = null;
+        let mediaStream = null;
+        let audioContext = null;
+        let processor = null;
+        let analyser = null;
+        let isRecording = false;
+        let animationFrame = null;
+
+        // DOM Elements
+        const startBtn = document.getElementById('startBtn');
+        const stopBtn = document.getElementById('stopBtn');
+        const clearBtn = document.getElementById('clearBtn');
+        const connectionDot = document.getElementById('connectionDot');
+        const connectionText = document.getElementById('connectionText');
+        const recordingIndicator = document.getElementById('recordingIndicator');
+        const norwegianTranscript = document.getElementById('norwegianTranscript');
+        const englishTranslation = document.getElementById('englishTranslation');
+        const audioVisualizer = document.getElementById('audioVisualizer');
+        const chunkDurationSelect = document.getElementById('chunkDuration');
+        const autoScrollCheckbox = document.getElementById('autoScroll');
+
+        // Canvas setup
+        const canvasCtx = audioVisualizer.getContext('2d');
+
+        function resizeCanvas() {
+            audioVisualizer.width = audioVisualizer.offsetWidth * window.devicePixelRatio;
+            audioVisualizer.height = audioVisualizer.offsetHeight * window.devicePixelRatio;
+            canvasCtx.scale(window.devicePixelRatio, window.devicePixelRatio);
+        }
+        resizeCanvas();
+        window.addEventListener('resize', resizeCanvas);
+
+        // WebSocket connection
+        function connectWebSocket() {
+            return new Promise((resolve, reject) => {
+                websocket = new WebSocket(CONFIG.wsUrl);
+
+                websocket.onopen = () => {
+                    console.log('WebSocket connected');
+                    updateConnectionStatus(true);
+                    resolve();
+                };
+
+                websocket.onclose = () => {
+                    console.log('WebSocket disconnected');
+                    updateConnectionStatus(false);
+                    if (isRecording) {
+                        stopRecording();
+                    }
+                };
+
+                websocket.onerror = (error) => {
+                    console.error('WebSocket error:', error);
+                    reject(error);
+                };
+
+                websocket.onmessage = (event) => {
+                    const data = JSON.parse(event.data);
+                    handleServerMessage(data);
+                };
+            });
+        }
+
+        function updateConnectionStatus(connected) {
+            connectionDot.classList.toggle('connected', connected);
+            connectionText.textContent = connected ? 'Connected' : 'Disconnected';
+        }
+
+        function handleServerMessage(data) {
+            const timestamp = new Date(data.timestamp).toLocaleTimeString();
+
+            switch (data.type) {
+                case 'processing':
+                    // Show processing indicator
+                    addProcessingIndicator();
+                    break;
+
+                case 'transcription':
+                    // Update Norwegian transcript
+                    removeProcessingIndicator();
+                    addTranscriptEntry(norwegianTranscript, data.text, timestamp);
+                    break;
+
+                case 'translation':
+                    // Update English translation
+                    addTranscriptEntry(englishTranslation, data.translated, timestamp);
+                    break;
+
+                case 'silence':
+                    removeProcessingIndicator();
+                    break;
+
+                case 'pong':
+                    // Keep-alive response
+                    break;
+            }
+        }
+
+        function addProcessingIndicator() {
+            removeProcessingIndicator();
+
+            const indicator = document.createElement('div');
+            indicator.className = 'transcript-entry processing';
+            indicator.id = 'processingIndicator';
+            indicator.innerHTML = `
+                <div class="timestamp">Processing...</div>
+                <div class="text"><div class="loading-spinner"></div> Analyzing speech...</div>
+            `;
+
+            norwegianTranscript.appendChild(indicator);
+            scrollToBottom(norwegianTranscript);
+        }
+
+        function removeProcessingIndicator() {
+            const indicator = document.getElementById('processingIndicator');
+            if (indicator) {
+                indicator.remove();
+            }
+        }
+
+        function addTranscriptEntry(container, text, timestamp) {
+            // Remove empty state if present
+            const emptyState = container.querySelector('.empty-state');
+            if (emptyState) {
+                emptyState.remove();
+            }
+
+            const entry = document.createElement('div');
+            entry.className = 'transcript-entry';
+            entry.innerHTML = `
+                <div class="timestamp">${timestamp}</div>
+                <div class="text">${escapeHtml(text)}</div>
+            `;
+
+            container.appendChild(entry);
+
+            if (autoScrollCheckbox.checked) {
+                scrollToBottom(container);
+            }
+        }
+
+        function scrollToBottom(element) {
+            element.scrollTop = element.scrollHeight;
+        }
+
+        function escapeHtml(text) {
+            const div = document.createElement('div');
+            div.textContent = text;
+            return div.innerHTML;
+        }
+
+        // Audio recording
+        async function startRecording() {
+            try {
+                // Request microphone access
+                mediaStream = await navigator.mediaDevices.getUserMedia({
+                    audio: {
+                        sampleRate: CONFIG.sampleRate,
+                        channelCount: CONFIG.channels,
+                        echoCancellation: true,
+                        noiseSuppression: true,
+                        autoGainControl: true
+                    }
+                });
+
+                // Connect WebSocket if not connected
+                if (!websocket || websocket.readyState !== WebSocket.OPEN) {
+                    await connectWebSocket();
+                }
+
+                // Create audio context
+                audioContext = new (window.AudioContext || window.webkitAudioContext)({
+                    sampleRate: CONFIG.sampleRate
+                });
+
+                // Create nodes
+                const source = audioContext.createMediaStreamSource(mediaStream);
+                analyser = audioContext.createAnalyser();
+                analyser.fftSize = 256;
+
+                // Create script processor for capturing audio data
+                processor = audioContext.createScriptProcessor(CONFIG.bufferSize, 1, 1);
+
+                processor.onaudioprocess = (event) => {
+                    if (!isRecording) return;
+
+                    const inputData = event.inputBuffer.getChannelData(0);
+
+                    // Convert Float32Array to Int16Array
+                    const pcmData = new Int16Array(inputData.length);
+                    for (let i = 0; i < inputData.length; i++) {
+                        const s = Math.max(-1, Math.min(1, inputData[i]));
+                        pcmData[i] = s < 0 ? s * 0x8000 : s * 0x7FFF;
+                    }
+
+                    // Send to server
+                    if (websocket && websocket.readyState === WebSocket.OPEN) {
+                        websocket.send(pcmData.buffer);
+                    }
+                };
+
+                // Connect nodes
+                source.connect(analyser);
+                source.connect(processor);
+                processor.connect(audioContext.destination);
+
+                isRecording = true;
+                updateUI(true);
+                startVisualization();
+
+                // Start keep-alive ping
+                startKeepAlive();
+
+            } catch (error) {
+                console.error('Error starting recording:', error);
+                alert('Could not access microphone. Please ensure you have granted permission.');
+            }
+        }
+
+        function stopRecording() {
+            isRecording = false;
+
+            // Send flush command
+            if (websocket && websocket.readyState === WebSocket.OPEN) {
+                websocket.send(JSON.stringify({ type: 'flush' }));
+            }
+
+            // Stop audio processing
+            if (processor) {
+                processor.disconnect();
+                processor = null;
+            }
+
+            if (audioContext) {
+                audioContext.close();
+                audioContext = null;
+            }
+
+            if (mediaStream) {
+                mediaStream.getTracks().forEach(track => track.stop());
+                mediaStream = null;
+            }
+
+            // Stop visualization
+            if (animationFrame) {
+                cancelAnimationFrame(animationFrame);
+                animationFrame = null;
+            }
+
+            // Clear canvas
+            canvasCtx.fillStyle = '#334155';
+            canvasCtx.fillRect(0, 0, audioVisualizer.offsetWidth, audioVisualizer.offsetHeight);
+
+            updateUI(false);
+        }
+
+        function updateUI(recording) {
+            startBtn.disabled = recording;
+            stopBtn.disabled = !recording;
+            recordingIndicator.classList.toggle('active', recording);
+        }
+
+        function startVisualization() {
+            const bufferLength = analyser.frequencyBinCount;
+            const dataArray = new Uint8Array(bufferLength);
+
+            function draw() {
+                if (!isRecording) return;
+
+                animationFrame = requestAnimationFrame(draw);
+
+                analyser.getByteFrequencyData(dataArray);
+
+                const width = audioVisualizer.offsetWidth;
+                const height = audioVisualizer.offsetHeight;
+
+                canvasCtx.fillStyle = '#334155';
+                canvasCtx.fillRect(0, 0, width, height);
+
+                const barWidth = (width / bufferLength) * 2.5;
+                let x = 0;
+
+                for (let i = 0; i < bufferLength; i++) {
+                    const barHeight = (dataArray[i] / 255) * height;
+
+                    // Gradient from blue to green based on height
+                    const hue = 200 + (dataArray[i] / 255) * 60;
+                    canvasCtx.fillStyle = `hsl(${hue}, 70%, 50%)`;
+
+                    canvasCtx.fillRect(x, height - barHeight, barWidth, barHeight);
+                    x += barWidth + 1;
+                }
+            }
+
+            draw();
+        }
+
+        let keepAliveInterval = null;
+
+        function startKeepAlive() {
+            keepAliveInterval = setInterval(() => {
+                if (websocket && websocket.readyState === WebSocket.OPEN) {
+                    websocket.send(JSON.stringify({ type: 'ping' }));
+                }
+            }, 30000);
+        }
+
+        function stopKeepAlive() {
+            if (keepAliveInterval) {
+                clearInterval(keepAliveInterval);
+                keepAliveInterval = null;
+            }
+        }
+
+        function clearTranscripts() {
+            norwegianTranscript.innerHTML = `
+                <div class="empty-state">
+                    <div class="empty-state-icon">🎙️</div>
+                    <div>Start recording to see Norwegian transcription</div>
+                </div>
+            `;
+
+            englishTranslation.innerHTML = `
+                <div class="empty-state">
+                    <div class="empty-state-icon">🌍</div>
+                    <div>English translations will appear here</div>
+                </div>
+            `;
+
+            // Send clear command
+            if (websocket && websocket.readyState === WebSocket.OPEN) {
+                websocket.send(JSON.stringify({ type: 'clear' }));
+            }
+        }
+
+        // Event listeners
+        startBtn.addEventListener('click', startRecording);
+        stopBtn.addEventListener('click', stopRecording);
+        clearBtn.addEventListener('click', clearTranscripts);
+
+        // Cleanup on page unload
+        window.addEventListener('beforeunload', () => {
+            stopRecording();
+            stopKeepAlive();
+            if (websocket) {
+                websocket.close();
+            }
+        });
+
+        // Initialize
+        console.log('Norwegian to English Translator initialized');
+    </script>
+</body>
+</html>
